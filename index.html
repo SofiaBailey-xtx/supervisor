@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>监督学习计时器 | 专注学习助手</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none; /* 避免拖动按钮文字，提升体验 */
+        }
+
+        body {
+            background: linear-gradient(145deg, #1a2a3a 0%, #0f1a24 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', 'Poppins', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Roboto', sans-serif;
+            padding: 1.5rem;
+        }
+
+        /* 主卡片 */
+        .timer-card {
+            max-width: 650px;
+            width: 100%;
+            background: rgba(22, 34, 48, 0.75);
+            backdrop-filter: blur(12px);
+            border-radius: 3rem;
+            box-shadow: 0 25px 45px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.08);
+            padding: 2rem 1.8rem 2.2rem;
+            transition: all 0.2s ease;
+        }
+
+        /* 头部监督语 */
+        .supervisor-area {
+            text-align: center;
+            margin-bottom: 1.8rem;
+        }
+        .badge {
+            display: inline-block;
+            background: #ffb347;
+            background: linear-gradient(135deg, #ffb347, #ff8c1a);
+            padding: 0.3rem 1.2rem;
+            border-radius: 60px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+            color: #2c1a0c;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+            margin-bottom: 0.8rem;
+        }
+        .supervisor-message {
+            font-size: 1rem;
+            font-weight: 500;
+            color: #cdedff;
+            background: rgba(0, 20, 30, 0.6);
+            padding: 0.6rem 1rem;
+            border-radius: 2rem;
+            display: inline-block;
+            backdrop-filter: blur(4px);
+            transition: 0.2s;
+        }
+
+        /* 计时圆环区域 */
+        .timer-display {
+            text-align: center;
+            margin: 1rem 0 1.2rem;
+            position: relative;
+        }
+        .time-circle {
+            background: #0e1a22;
+            border-radius: 50%;
+            width: 260px;
+            height: 260px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 20px 35px rgba(0, 0, 0, 0.5), inset 0 1px 2px rgba(255,255,255,0.1);
+            border: 3px solid rgba(255, 180, 70, 0.5);
+            transition: border-color 0.2s;
+        }
+        .time-circle.running {
+            border-color: #ffb347;
+            box-shadow: 0 0 0 2px rgba(255, 180, 71, 0.3), 0 20px 35px rgba(0,0,0,0.5);
+        }
+        .timer-number {
+            font-size: 4.2rem;
+            font-weight: 800;
+            font-family: 'JetBrains Mono', monospace, 'Segoe UI';
+            letter-spacing: 4px;
+            color: #f5f9ff;
+            text-shadow: 0 2px 5px #00000030;
+            background: linear-gradient(135deg, #fff, #ffdfa5);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+            text-shadow: none;
+        }
+        /* 为了兼容不支持背景裁剪的浏览器, 降级白色 */
+        @supports not (background-clip: text) {
+            .timer-number {
+                color: #ffdfa5;
+            }
+        }
+        .timer-label {
+            font-size: 0.9rem;
+            letter-spacing: 2px;
+            margin-top: 0.5rem;
+            color: #8aaec0;
+            font-weight: 500;
+        }
+
+        /* 进度条 (学习进度监督) */
+        .progress-section {
+            margin: 1rem 0 1.5rem;
+        }
+        .progress-info {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8rem;
+            color: #bdd4e2;
+            margin-bottom: 0.5rem;
+        }
+        .progress-bar-bg {
+            background: #1f2e38;
+            border-radius: 20px;
+            height: 10px;
+            overflow: hidden;
+            box-shadow: inset 0 1px 3px #00000040;
+        }
+        .progress-fill {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #ffb347, #ff8c1a);
+            border-radius: 20px;
+            transition: width 0.2s linear;
+        }
+
+        /* 控制按钮组 */
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin: 2rem 0 1.2rem;
+        }
+        .btn {
+            border: none;
+            background: #2a3e4c;
+            padding: 0.7rem 1.8rem;
+            font-size: 1rem;
+            font-weight: 600;
+            border-radius: 3rem;
+            color: #eef4ff;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            backdrop-filter: blur(4px);
+        }
+        .btn-primary {
+            background: #ff8c1a;
+            color: #221c12;
+            box-shadow: 0 5px 0 #a45100;
+            transform: translateY(-2px);
+        }
+        .btn-primary:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #a45100;
+        }
+        .btn-secondary {
+            background: #1e3a47;
+            border: 1px solid #ffb34770;
+        }
+        .btn-warning {
+            background: #932b2b;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+        .btn:active {
+            transform: scale(0.97);
+        }
+        .btn:disabled {
+            opacity: 0.5;
+            transform: none;
+            cursor: not-allowed;
+        }
+
+        /* 学习记录监督模块 */
+        .records-panel {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 1.5rem;
+            padding: 1rem 1.2rem;
+            margin-top: 1.5rem;
+            border: 1px solid #3e5a66;
+        }
+        .records-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 0.8rem;
+            flex-wrap: wrap;
+        }
+        .records-header h3 {
+            font-size: 1rem;
+            font-weight: 600;
+            color: #ffd49f;
+            letter-spacing: 1px;
+        }
+        .clear-btn {
+            background: none;
+            border: none;
+            color: #cb8e5e;
+            font-size: 0.7rem;
+            cursor: pointer;
+            text-decoration: underline;
+            padding: 0.2rem 0.5rem;
+        }
+        .records-list {
+            max-height: 140px;
+            overflow-y: auto;
+            list-style: none;
+            padding-right: 4px;
+        }
+        .records-list li {
+            font-size: 0.8rem;
+            background: #0f1c24;
+            margin-bottom: 6px;
+            padding: 6px 12px;
+            border-radius: 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: #cbdbe6;
+            font-family: monospace;
+        }
+        .record-time {
+            font-weight: 600;
+            color: #ffbc6e;
+        }
+        .empty-records {
+            text-align: center;
+            font-size: 0.75rem;
+            color: #6d8ea0;
+            padding: 0.7rem;
+        }
+
+        /* 设置区域 */
+        .preset-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 0.6rem;
+            margin-bottom: 1rem;
+            flex-wrap: wrap;
+        }
+        .time-preset {
+            background: #1f3440;
+            border-radius: 2rem;
+            padding: 0.4rem 1rem;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.1s;
+            text-align: center;
+            flex: 1;
+            color: #cce7f0;
+            border: 1px solid #3c6375;
+        }
+        .time-preset.active-preset {
+            background: #ff8c1a;
+            color: #1f1a0c;
+            border-color: #ffc285;
+            box-shadow: 0 0 5px #ffb347;
+        }
+        .custom-input {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            margin-top: 5px;
+        }
+        .custom-input input {
+            background: #0f1c24;
+            border: 1px solid #3c6375;
+            padding: 6px 12px;
+            border-radius: 2rem;
+            width: 90px;
+            color: #ffe0b5;
+            font-weight: 500;
+            text-align: center;
+            outline: none;
+        }
+        .custom-input button {
+            background: #2c5366;
+            border: none;
+            padding: 6px 14px;
+            border-radius: 2rem;
+            color: white;
+            font-size: 0.7rem;
+            cursor: pointer;
+        }
+        .footer-note {
+            text-align: center;
+            font-size: 0.65rem;
+            color: #527a8c;
+            margin-top: 1.2rem;
+        }
+        @media (max-width: 500px) {
+            .timer-card {
+                padding: 1.5rem;
+            }
+            .time-circle {
+                width: 210px;
+                height: 210px;
+            }
+            .timer-number {
+                font-size: 3rem;
+            }
+            .btn {
+                padding: 0.5rem 1.2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="timer-card">
+    <div class="supervisor-area">
+        <div class="badge">📖 监督学习模式 · 专注力教练</div>
+        <div class="supervisor-message" id="supervisorMsg">✨ 设定目标，开启专注之旅 ✨</div>
+    </div>
+
+    <div class="timer-display">
+        <div class="time-circle" id="timeCircle">
+            <div class="timer-number" id="timerDisplay">00:00</div>
+            <div class="timer-label">学习计时</div>
+        </div>
+    </div>
+
+    <div class="progress-section">
+        <div class="progress-info">
+            <span>📊 今日专注进度</span>
+            <span id="progressPercent">0%</span>
+        </div>
+        <div class="progress-bar-bg">
+            <div class="progress-fill" id="progressFill"></div>
+        </div>
+    </div>
+
+    <!-- 预设时间 + 自定义 -->
+    <div class="preset-row">
+        <div class="time-preset" data-minutes="25">🍅 25分钟</div>
+        <div class="time-preset" data-minutes="45">📘 45分钟</div>
+        <div class="time-preset" data-minutes="60">🎯 1小时</div>
+        <div class="time-preset" data-minutes="90">🔥 90分钟</div>
+    </div>
+    <div class="custom-input">
+        <input type="number" id="customMinutes" placeholder="分钟" min="1" max="999" value="">
+        <button id="applyCustomBtn">⏲️ 自定义</button>
+    </div>
+
+    <div class="controls">
+        <button class="btn btn-primary" id="startBtn">▶ 开始学习</button>
+        <button class="btn btn-secondary" id="pauseBtn">⏸ 暂停</button>
+        <button class="btn btn-warning" id="resetBtn">🔄 重置</button>
+    </div>
+
+    <!-- 学习记录监督 (已完成时段) -->
+    <div class="records-panel">
+        <div class="records-header">
+            <h3>📋 学习记录 (监督完成时段)</h3>
+            <button class="clear-btn" id="clearRecordsBtn">清空记录</button>
+        </div>
+        <ul class="records-list" id="recordsList">
+            <li class="empty-records">暂无学习记录，完成计时后自动记录</li>
+        </ul>
+    </div>
+    <div class="footer-note">
+        ⏱️ 专注直到倒计时归零，将自动记录学习时段 & 激励反馈
+    </div>
+</div>
+
+<script>
+    // ---------- DOM 元素 ----------
+    const timerDisplay = document.getElementById('timerDisplay');
+    const startBtn = document.getElementById('startBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const supervisorMsg = document.getElementById('supervisorMsg');
+    const progressFill = document.getElementById('progressFill');
+    const progressPercentSpan = document.getElementById('progressPercent');
+    const recordsList = document.getElementById('recordsList');
+    const clearRecordsBtn = document.getElementById('clearRecordsBtn');
+    const customMinutesInput = document.getElementById('customMinutes');
+    const applyCustomBtn = document.getElementById('applyCustomBtn');
+    const timePresets = document.querySelectorAll('.time-preset');
+    const timeCircleDiv = document.getElementById('timeCircle');
+
+    // ---------- 核心状态 ----------
+    let currentTotalSeconds = 25 * 60;     // 当前设定总时长(秒)
+    let remainingSeconds = 25 * 60;        // 剩余秒数
+    let timerInterval = null;              // interval id
+    let isRunning = false;                 // 是否正在倒计时
+    
+    // 学习记录存储 (完成时段)
+    let studyRecords = [];                 // 存储 { durationSeconds, endTimestamp, display }
+    
+    // 今日总专注秒数 (用于进度条, 基于所有完成记录之和)
+    let totalStudiedSeconds = 0;
+    // 每日目标秒数 (默认 2小时 = 7200秒，可动态调整目标? 为了监督体验，暂定每日目标2小时, 可让进度条有激励)
+    const DAILY_GOAL_SECONDS = 2 * 60 * 60;  // 7200秒 = 2小时
+    
+    // 辅助: 格式化 mm:ss
+    function formatTime(seconds) {
+        if (isNaN(seconds)) seconds = 0;
+        const mins = Math.floor(seconds / 60);
+        const secs = seconds % 60;
+        return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    }
+    
+    // 更新UI显示剩余时间
+    function updateTimerUI() {
+        timerDisplay.innerText = formatTime(remainingSeconds);
+        // 动态改变圆环光效
+        if (isRunning) {
+            timeCircleDiv.classList.add('running');
+        } else {
+            timeCircleDiv.classList.remove('running');
+        }
+    }
+    
+    // 更新进度条 (基于totalStudiedSeconds / DAILY_GOAL_SECONDS)
+    function updateProgressBar() {
+        let percent = (totalStudiedSeconds / DAILY_GOAL_SECONDS) * 100;
+        percent = Math.min(100, Math.max(0, percent));
+        progressFill.style.width = `${percent}%`;
+        progressPercentSpan.innerText = `${Math.floor(percent)}%`;
+    }
+    
+    // 刷新学习记录列表
+    function renderRecords() {
+        recordsList.innerHTML = '';
+        if (studyRecords.length === 0) {
+            const emptyLi = document.createElement('li');
+            emptyLi.className = 'empty-records';
+            emptyLi.innerText = '📭 暂无学习记录，完成计时后自动记录';
+            recordsList.appendChild(emptyLi);
+            return;
+        }
+        // 倒序展示最新在上
+        [...studyRecords].reverse().forEach(record => {
+            const li = document.createElement('li');
+            const spanDesc = document.createElement('span');
+            spanDesc.innerText = record.display;
+            const spanTime = document.createElement('span');
+            spanTime.className = 'record-time';
+            spanTime.innerText = record.formattedDuration;
+            li.appendChild(spanDesc);
+            li.appendChild(spanTime);
+            recordsList.appendChild(li);
+        });
+    }
+    
+    // 保存记录到 localStorage (持久化监督数据)
+    function persistData() {
+        const dataToStore = {
+            studyRecords: studyRecords,
+            totalStudiedSeconds: totalStudiedSeconds
+        };
+        localStorage.setItem('supervisedStudyData', JSON.stringify(dataToStore));
+    }
+    
+    // 加载本地记录
+    function loadStoredData() {
+        const raw = localStorage.getItem('supervisedStudyData');
+        if (!raw) return;
+        try {
+            const data = JSON.parse(raw);
+            if (data.studyRecords && Array.isArray(data.studyRecords)) {
+                studyRecords = data.studyRecords;
+            }
+            if (typeof data.totalStudiedSeconds === 'number') {
+                totalStudiedSeconds = data.totalStudiedSeconds;
+            } else {
+                // 兼容旧数据: 从records里重新计算总和
+                totalStudiedSeconds = studyRecords.reduce((sum, rec) => sum + (rec.durationSeconds || 0), 0);
+            }
+            // 重新确保数据完整性，如果record丢失durationSeconds则补全
+            studyRecords = studyRecords.map(rec => {
+                if (!rec.durationSeconds) rec.durationSeconds = rec.seconds || 0;
+                if (!rec.formattedDuration) rec.formattedDuration = formatDurationDisplay(rec.durationSeconds);
+                return rec;
+            });
+            renderRecords();
+            updateProgressBar();
+        } catch(e) { console.warn(e); }
+    }
+    
+    // 格式化时长显示 (用于记录)
+    function formatDurationDisplay(sec) {
+        const mins = Math.floor(sec / 60);
+        const remainSec = sec % 60;
+        if (mins >= 60) {
+            const hours = Math.floor(mins / 60);
+            const leftMins = mins % 60;
+            return `${hours}小时${leftMins}分钟`;
+        } else {
+            return `${mins}分钟${remainSec > 0 ? ` ${remainSec}秒` : ''}`;
+        }
+    }
+    
+    // 添加一条学习记录 (完成一个完整计时)
+    function addStudyRecord(completedSeconds) {
+        if (completedSeconds <= 0) return;
+        const now = new Date();
+        const timeStr = `${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}`;
+        const displayText = `✅ 专注学习 ${formatDurationDisplay(completedSeconds)}  (${timeStr})`;
+        const record = {
+            durationSeconds: completedSeconds,
+            endTimestamp: now.getTime(),
+            display: displayText,
+            formattedDuration: formatDurationDisplay(completedSeconds)
+        };
+        studyRecords.push(record);
+        // 累加总专注秒数
+        totalStudiedSeconds += completedSeconds;
+        updateProgressBar();
+        renderRecords();
+        persistData();
+        // 监督激励信息
+        let encouragement = '';
+        if (completedSeconds >= 60 * 60) encouragement = '🎉 超强专注力！连续学习超过1小时！太棒了！';
+        else if (completedSeconds >= 45 * 60) encouragement = '🌟 深度专注45分钟！你正在突破自我！';
+        else if (completedSeconds >= 25 * 60) encouragement = '🍅 番茄钟达成！保持节奏，继续前进！';
+        else encouragement = '📚 学习时段完成，积少成多，加油！';
+        supervisorMsg.innerText = `✨ ${encouragement}  +${formatDurationDisplay(completedSeconds)} ✨`;
+        // 3秒后恢复普通提示 (但不清除太重要)
+        setTimeout(() => {
+            if (!isRunning) {
+                supervisorMsg.innerText = '⏳ 休息一下或继续新的学习目标吧！';
+            } else {
+                supervisorMsg.innerText = '🎯 监督模式激活，坚持就是胜利！';
+            }
+        }, 4000);
+    }
+    
+    // 倒计时结束处理
+    function onTimerComplete() {
+        // 停止计时器
+        if (timerInterval) {
+            clearInterval(timerInterval);
+            timerInterval = null;
+        }
+        const completedSec = currentTotalSeconds;  // 因为剩余为0时，完成整个周期
+        isRunning = false;
+        updateTimerUI();
+        // 重要：仅当实际倒计时归零且剩余为0才记录本次学习时段
+        if (remainingSeconds === 0 && completedSec > 0) {
+            addStudyRecord(completedSec);
+        }
+        // 重置当前计时状态（让界面显示归零，但需要重置总时长避免显示错误）
+        // 重置后剩余 = currentTotalSeconds 变成新的? 但是为了体验，我们保留完成界面显示00:00，重置计时器变量但不清除total?
+        // 更好的方式: 完成时自动重置状态但保留currentTotalSeconds? 为了再次开始可以重新设定目标? 更好的行为: 完成后按钮重置可使用重置功能。
+        // 按照用户预期: 倒计时归零后不应该继续倒计时, 将isRunning设为false, 显示00:00，再点开始需要重置时间或者设定?
+        // 为了体验: 如果剩余为0时，用户点重置将会重新载入currentTotalSeconds。或者点自定义重新加载。
+        // 同时为了让界面不混淆，我们禁用开始如果剩余==0 ? 建议剩余为0时，开始按钮将重置计时为当前设定目标值（但会丢失原有未完成记录，符合逻辑）
+        // 更自然: 完成后如果用户按“开始”会重新从当前设定的总时长开始倒计时，并且会覆盖之前的未完成（但未完成未记录不会丢失数据，安全）
+        // 但按照监督理念，完成一次任务后，重置时钟但不清除记录。我们来优化：
+        if (remainingSeconds === 0) {
+            // 自动把剩余秒数设置回 currentTotalSeconds，但不清除已完成记录
+            // 但为避免用户疑惑，我们重置为设定值，但要求用户主动重置或开始? 我们更改为：完成时自动重置时钟到当前目标时长(但不自动开始)
+            remainingSeconds = currentTotalSeconds;
+            updateTimerUI();
+            supervisorMsg.innerText = '🎉 学习时段已完成！已自动重置计时器，可开始新的一轮专注！';
+        }
+        // 额外去掉运行样式
+        timeCircleDiv.classList.remove('running');
+    }
+    
+    // 倒计时tick
+    function tick() {
+        if (!isRunning) return;
+        if (remainingSeconds <= 0) {
+            // 倒计时结束
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            isRunning = false;
+            onTimerComplete();
+            return;
+        }
+        remainingSeconds--;
+        updateTimerUI();
+        // 如果剩余为0，下一次tick会处理结束
+        if (remainingSeconds === 0) {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            isRunning = false;
+            onTimerComplete();
+        }
+    }
+    
+    // 开始倒计时
+    function startTimer() {
+        if (isRunning) return;
+        // 如果剩余时间为0，重置到当前目标总时长
+        if (remainingSeconds <= 0) {
+            remainingSeconds = currentTotalSeconds;
+            updateTimerUI();
+        }
+        // 确保不重复interval
+        if (timerInterval) clearInterval(timerInterval);
+        isRunning = true;
+        timerInterval = setInterval(tick, 1000);
+        timeCircleDiv.classList.add('running');
+        supervisorMsg.innerText = '🎯 监督学习进行中... 专注不分心！';
+    }
+    
+    // 暂停
+    function pauseTimer() {
+        if (!isRunning) return;
+        isRunning = false;
+        if (timerInterval) {
+            clearInterval(timerInterval);
+            timerInterval = null;
+        }
+        timeCircleDiv.classList.remove('running');
+        supervisorMsg.innerText = '⏸ 已暂停，稍后继续挑战吧！';
+    }
+    
+    // 重置 (重置当前计时，不丢失学习记录)
+    function resetTimer() {
+        // 无论是否运行，停止倒计时
+        if (timerInterval) {
+            clearInterval(timerInterval);
+            timerInterval = null;
+        }
+        isRunning = false;
+        // 重置剩余时间为当前设定的总时长
+        remainingSeconds = currentTotalSeconds;
+        updateTimerUI();
+        timeCircleDiv.classList.remove('running');
+        supervisorMsg.innerText = '🔄 计时已重置，可以设定新目标重新开始！';
+    }
+    
+    // 设定新的目标时长 (分钟)
+    function setGoalMinutes(minutes, updateRemainingImmediately = true) {
+        if (minutes <= 0) minutes = 1;
+        const newTotalSeconds = minutes * 60;
+        currentTotalSeconds = newTotalSeconds;
+        if (updateRemainingImmediately) {
+            // 如果计时器在运行，最好先停止再重置?
+            const wasRunning = isRunning;
+            if (wasRunning) {
+                pauseTimer();
+            }
+            remainingSeconds = currentTotalSeconds;
+            updateTimerUI();
+            if (wasRunning) {
+                // 不自动开始，让用户决定
+            }
+        }
+        // 高亮预设按钮
+        highlightPreset(minutes);
+    }
+    
+    // 高亮对应的预设按钮
+    function highlightPreset(minutes) {
+        timePresets.forEach(preset => {
+            const presetVal = parseInt(preset.getAttribute('data-minutes'), 10);
+            if (presetVal === minutes) {
+                preset.classList.add('active-preset');
+            } else {
+                preset.classList.remove('active-preset');
+            }
+        });
+    }
+    
+    // 自定义设定
+    function applyCustomMinutes() {
+        let mins = parseInt(customMinutesInput.value, 10);
+        if (isNaN(mins) || mins <= 0) {
+            supervisorMsg.innerText = '⚠️ 请输入有效分钟数 (1~999)';
+            return;
+        }
+        if (mins > 999) mins = 999;
+        setGoalMinutes(mins, true);
+        supervisorMsg.innerText = `⏲️ 目标时长设为 ${mins} 分钟，点击开始学习！`;
+        customMinutesInput.value = '';
+    }
+    
+    // 清空所有记录
+    function clearAllRecords() {
+        if (confirm('⚠️ 清空所有学习记录，专注数据将丢失，确定吗？')) {
+            studyRecords = [];
+            totalStudiedSeconds = 0;
+            renderRecords();
+            updateProgressBar();
+            persistData();
+            supervisorMsg.innerText = '🗑️ 学习记录已清空，新的一页从零开始，加油！';
+            setTimeout(() => {
+                if (!isRunning) supervisorMsg.innerText = '✨ 设定目标，开启专注之旅 ✨';
+            }, 2500);
+        }
+    }
+    
+    // 初始化绑定事件及加载数据
+    function init() {
+        loadStoredData();
+        // 默认预设25分钟高亮
+        setGoalMinutes(25, true);
+        // 预设点击
+        timePresets.forEach(preset => {
+            preset.addEventListener('click', (e) => {
+                const mins = parseInt(preset.getAttribute('data-minutes'), 10);
+                if (isRunning) pauseTimer();
+                setGoalMinutes(mins, true);
+                supervisorMsg.innerText = `🎯 学习目标设为 ${mins} 分钟，开始专注吧！`;
+            });
+        });
+        startBtn.addEventListener('click', startTimer);
+        pauseBtn.addEventListener('click', pauseTimer);
+        resetBtn.addEventListener('click', resetTimer);
+        applyCustomBtn.addEventListener('click', applyCustomMinutes);
+        clearRecordsBtn.addEventListener('click', clearAllRecords);
+        // 额外，如果页面关闭前存储一次
+        window.addEventListener('beforeunload', () => {
+            persistData();
+        });
+        updateTimerUI();
+    }
+    
+    init();
+</script>
+</body>
+</html>
